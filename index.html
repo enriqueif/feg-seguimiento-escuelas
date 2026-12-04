@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento Escuelas FEG</title>
+<meta name="description" content="Seguimiento de las escuelas de golf de menores de la Federación Entrerriana de Golf">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Seguimiento de Escuelas de Golf FEG <span id="temporada"></span></h1>
+    <div id="cuenta" class="cuenta" hidden>
+      <span id="quien"></span>
+      <button id="salir" class="ghost">Salir</button>
+    </div>
+  </div>
+  <p>Requisitos, puntaje sobre 100, nivel y tramos de aporte de cada escuela de menores de la Federación Entrerriana de Golf.</p>
+  <div class="kpis" id="kpis" hidden></div>
+</header>
+
+<main>
+  <div class="msg" id="msg" role="status"></div>
+
+  <!-- Acceso -->
+  <section id="vista-login" class="card narrow" hidden>
+    <div class="tabs-mini">
+      <button data-modo="entrar" class="on">Ingresar</button>
+      <button data-modo="registro">Crear usuario</button>
+    </div>
+    <form id="form-login" autocomplete="on">
+      <label id="lbl-nombre" hidden>Nombre y apellido<input type="text" id="l-nombre" autocomplete="name"></label>
+      <label>Email<input type="email" id="l-email" required autocomplete="email"></label>
+      <label>Contraseña<input type="password" id="l-pass" required minlength="8" autocomplete="current-password"></label>
+      <button class="pri" type="submit" id="l-btn">Ingresar</button>
+      <button type="button" class="link" id="l-olvido">Olvidé mi contraseña</button>
+    </form>
+  </section>
+
+  <section id="vista-nueva-clave" class="card narrow" hidden>
+    <h2>Nueva contraseña</h2>
+    <form id="form-clave">
+      <label>Contraseña nueva (mínimo 8 caracteres)<input type="password" id="n-pass" required minlength="8" autocomplete="new-password"></label>
+      <button class="pri" type="submit">Guardar contraseña</button>
+    </form>
+  </section>
+
+  <section id="vista-pendiente" class="card narrow" hidden>
+    <h2>Usuario pendiente de aprobación</h2>
+    <p>Tu usuario está creado. Un administrador de la FEG tiene que asignarte un rol (y tu escuela, si sos referente) para que puedas ver los datos.</p>
+  </section>
+
+  <!-- App -->
+  <section id="vista-app" hidden>
+    <nav class="tabs" id="tabs">
+      <a href="#tablero" data-tab="tablero">Tablero</a>
+      <a href="#usuarios" data-tab="usuarios" class="solo-admin">Usuarios <span id="badge-pend" class="badge" hidden></span></a>
+      <a href="#historial" data-tab="historial" class="solo-admin">Historial</a>
+      <a href="#descargas" data-tab="descargas">Descargas</a>
+      <a href="#cuenta" data-tab="cuenta">Mi cuenta</a>
+    </nav>
+
+    <div id="tab-tablero" class="tab">
+      <div class="bar">
+        <h2>Tarjeta de escuelas</h2>
+        <select id="filtro" aria-label="Filtrar por nivel"><option value="">Todos los niveles</option><option>A</option><option>B</option><option>C</option><option value="X">No habilitadas</option></select>
+        <button class="pri solo-admin" id="add">Agregar escuela</button>
+      </div>
+      <form id="form-nueva" class="card nueva" hidden>
+        <label>Identificador (minúsculas, sin espacios)<input type="text" id="ne-id" required pattern="[a-z0-9\-]{2,40}" placeholder="gualeguaychu"></label>
+        <label>Nombre del club<input type="text" id="ne-nombre" required></label>
+        <label>Nombre corto<input type="text" id="ne-corto"></label>
+        <div class="acciones"><button class="pri" type="submit">Crear</button><button type="button" id="ne-cancelar">Cancelar</button></div>
+      </form>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>Club</th><th class="r">Req.</th><th class="r">Alumnos</th><th>Puntaje (línea = 75)</th><th>Nivel</th><th class="hide-s">Tramos</th><th class="r hide-s">Aporte proy.</th><th class="r hide-s">Padrón 2026</th></tr></thead>
+          <tbody id="tb"><tr><td colspan="8" class="note">Cargando escuelas…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="note">Nivel A: 75 o más · B: 50 a 74 · C: menos de 50 · sin los 6 requisitos la escuela no está habilitada. Aporte proyectado: 40 % base + 3 tramos de 20 % pagados al 100 % (A), 70 % (B) o 40 % (C) según el nivel actual. Tocá una fila para abrir la ficha.</p>
+      <section id="ficha" class="card" aria-live="polite" hidden></section>
+    </div>
+
+    <div id="tab-usuarios" class="tab" hidden>
+      <div class="bar"><h2>Usuarios</h2><button id="u-recargar">Actualizar</button></div>
+      <p class="note">Los usuarios se registran solos desde la pantalla de ingreso y quedan <b>pendientes</b>. Acá les asignás rol y escuela. <b>Consulta</b>: ve todo sin editar. <b>Referente</b>: carga los indicadores de su escuela. <b>Admin</b>: todo.</p>
+      <div class="card scroll">
+        <table class="stack">
+          <thead><tr><th>Usuario</th><th>Rol</th><th>Escuela</th><th>Activo</th><th>Alta</th><th></th></tr></thead>
+          <tbody id="tu"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-historial" class="tab" hidden>
+      <div class="bar"><h2>Historial de cambios</h2>
+        <select id="h-escuela" aria-label="Escuela"><option value="">Todas las escuelas</option></select>
+        <button id="h-recargar">Actualizar</button>
+      </div>
+      <div class="card scroll">
+        <table class="stack">
+          <thead><tr><th>Fecha</th><th>Escuela</th><th>Usuario</th><th class="r">Alumnos</th><th class="r">Puntaje</th><th>Nivel</th></tr></thead>
+          <tbody id="th"></tbody>
+        </table>
+      </div>
+      <p class="note">Se muestran los últimos 300 cambios. La descarga completa está en Descargas.</p>
+    </div>
+
+    <div id="tab-descargas" class="tab" hidden>
+      <h2>Descargas</h2>
+      <div class="grid-desc">
+        <div class="card pad"><h3>Tablero de escuelas</h3><p class="note">Todas las escuelas con indicadores, puntaje por rubro, nivel, aporte proyectado y tramos.</p>
+          <button class="pri" data-desc="tablero-xlsx">Excel</button> <button data-desc="tablero-csv">CSV</button></div>
+        <div class="card pad solo-admin"><h3>Usuarios</h3><p class="note">Email, nombre, rol, escuela y estado de cada usuario.</p>
+          <button class="pri" data-desc="usuarios-xlsx">Excel</button></div>
+        <div class="card pad solo-admin"><h3>Historial completo</h3><p class="note">Cada cambio con fecha, usuario y los datos de la escuela en ese momento.</p>
+          <button class="pri" data-desc="historial-xlsx">Excel</button></div>
+        <div class="card pad solo-admin"><h3>Copia de seguridad</h3><p class="note">Escuelas y usuarios en un archivo JSON.</p>
+          <button data-desc="backup-json">JSON</button></div>
+      </div>
+    </div>
+
+    <div id="tab-cuenta" class="tab" hidden>
+      <h2>Mi cuenta</h2>
+      <div class="card pad narrow-left">
+        <p id="c-datos" class="note"></p>
+        <form id="form-cuenta">
+          <label>Nombre y apellido<input type="text" id="c-nombre"></label>
+          <button class="pri" type="submit">Guardar nombre</button>
+        </form>
+        <form id="form-cuenta-clave">
+          <label>Contraseña nueva (mínimo 8 caracteres)<input type="password" id="c-pass" minlength="8" autocomplete="new-password"></label>
+          <button type="submit">Cambiar contraseña</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Federación Entrerriana de Golf · Programa de Fortalecimiento de Escuelas</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

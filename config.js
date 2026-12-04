@@ -1,0 +1,9 @@
+// Datos de conexión a Supabase.
+// Se copian de: Supabase > Project Settings > API.
+// La "anon public key" es pública por diseño: los permisos los controla la base de datos (RLS).
+// NUNCA pongas acá la "service_role key".
+window.FEG_CONFIG = {
+  SUPABASE_URL: 'https://TU-PROYECTO.supabase.co',
+  SUPABASE_ANON_KEY: 'TU-ANON-KEY',
+  TEMPORADA: 2027
+};
