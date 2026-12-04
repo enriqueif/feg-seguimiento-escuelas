@@ -18,6 +18,5 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           curl -fsS "$SUPABASE_URL/rest/v1/escuelas?select=id&limit=1" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" > /dev/null
+            -H "apikey: $SUPABASE_ANON_KEY" > /dev/null
           echo "Supabase respondió correctamente"
