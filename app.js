@@ -13,6 +13,8 @@ const FACT = {A:1, B:.7, C:.4};
 const LV = {A:'A', B:'B', C:'C', X:'No hab.'};
 const ROLES = [['pendiente','Pendiente'],['consulta','Consulta'],['referente','Referente'],['admin','Admin']];
 // Campos que carga el referente de la escuela; el resto lo valida la FEG (admin).
+// Meses de seguimiento: marzo (índice 2) a diciembre (índice 11). El arreglo guarda los 12 meses.
+const MESES_SEG = [2,3,4,5,6,7,8,9,10,11];
 const CAMPOS_REFERENTE = new Set(['alumnos','nuevos','meses','torneos','captacion','tests','referente_nombre','profesor','notas']);
 const tier = (v, steps) => { for (const [min, p] of steps) if (v >= min) return p; return 0; };
 
@@ -28,13 +30,17 @@ function norm(d) {
     reglas: !!d.reglas, tests: Math.min(2, n(d.tests)), rend: arr(d.rend, 4, v => !!v),
     tramos: arr(d.tramos, 4, v => ['pendiente','pagado','retenido'].includes(v) ? v : 'pendiente'),
     referente_nombre: String(d.referente_nombre || ''), profesor: String(d.profesor || ''), notas: String(d.notas || ''),
+    alumnos_verificados: d.alumnos_verificados === null || d.alumnos_verificados === undefined || d.alumnos_verificados === '' ? null : n(d.alumnos_verificados),
+    visita_fecha: d.visita_fecha || null,
     actualizado_en: d.actualizado_en || null
   };
 }
+// Para el puntaje vale el número verificado en la visita del coach; si todavía no hubo visita, el declarado.
+const alumnosEf = s => s.alumnos_verificados === null ? s.alumnos : s.alumnos_verificados;
 function parts(s) { return [
-  ['Alumnos activos', tier(s.alumnos, [[20,10],[12,7],[6,4]]), 10],
+  ['Alumnos activos', tier(alumnosEf(s), [[20,10],[12,7],[6,4]]), 10],
   ['Alumnos nuevos', tier(s.nuevos, [[8,10],[4,6],[1,3]]), 10],
-  ['Asistencia cargada', Math.min(10, s.meses.filter(Boolean).length), 10],
+  ['Asistencia cargada', MESES_SEG.filter(i => s.meses[i]).length, 10],
   ['Torneos internos', tier(s.torneos, [[4,10],[2,5],[1,2]]), 10],
   ['Fechas Circuito Junior', tier(s.fechas, [[4,15],[3,10],[2,6],[1,3]]), 15],
   ['Acciones de captación', tier(s.captacion, [[3,10],[2,7],[1,4]]), 10],
@@ -136,7 +142,7 @@ window.addEventListener('hashchange', () => { if (perfil && !$('vista-app').hidd
 // ---------- Tablero ----------
 function kpis() {
   const c = escuelas.map(e => ({e, c: calc(e)}));
-  const A = c.filter(x => x.c.lvl === 'A').length, al = c.reduce((a, x) => a + x.e.alumnos, 0), nu = c.reduce((a, x) => a + x.e.nuevos, 0);
+  const A = c.filter(x => x.c.lvl === 'A').length, al = c.reduce((a, x) => a + alumnosEf(x.e), 0), nu = c.reduce((a, x) => a + x.e.nuevos, 0);
   const pag = c.reduce((a, x) => a + x.e.tramos.filter(t => t === 'pagado').length, 0), tot = escuelas.length * 4;
   const k = [[A, 6, 'escuelas en Nivel A · meta 6'], [al, 200, 'alumnos activos · meta 200'], [nu, 50, 'alumnos nuevos · meta 50'], [pag, tot, 'tramos pagados de ' + tot]];
   $('kpis').innerHTML = k.map(([v, m, l]) => `<div class="kv"><b>${v}<small> / ${m}</small></b><span>${esc(l)}</span><div class="meter"><i style="width:${m ? Math.min(100, v / m * 100) : 0}%"></i></div></div>`).join('');
@@ -149,7 +155,7 @@ function tabla() {
   $('tb').innerHTML = list.map(({e, c}) => `<tr tabindex="0" data-id="${esc(e.id)}" class="${e.id === sel ? 'sel' : ''}">
     <td class="club">${esc(e.corto || e.nombre)}<small>${esc(e.corto ? e.nombre : '')}</small></td>
     <td class="r"><span class="req ${c.hab ? 'ok' : 'no'}">${c.reqOk}/6</span></td>
-    <td class="r num" style="font-size:18px">${e.alumnos}</td>
+    <td class="r num" style="font-size:18px" title="${e.alumnos_verificados === null ? 'Declarados, sin visita todavía' : 'Verificados en la visita (declarados: ' + e.alumnos + ')'}">${alumnosEf(e)}${e.alumnos_verificados === null ? '' : ' ✓'}</td>
     <td><div class="score"><div class="track"><i style="width:${c.score}%;background:${lvColor(c.lvl)}"></i></div><b class="num">${c.score}</b></div></td>
     <td><span class="lvl ${c.lvl}">${LV[c.lvl]}</span></td>
     <td class="hide-s"><div class="chips">${e.tramos.map((t, i) => `<span class="chip ${t}" title="Tramo ${i + 1}: ${t}">${i + 1}</span>`).join('')}</div></td>
@@ -165,6 +171,7 @@ function ficha() {
   if (!e) { el.hidden = true; return; }
   const c = calc(e), P = Object.fromEntries(c.p.map(x => [x[0], x[1]])), D = k => puedeEditar(e, k) ? '' : 'disabled';
   const lock = esAdmin() ? '' : ' <span class="lock">(lo valida la FEG)</span>';
+  const lockV = esAdmin() ? '' : ' <span class="note">(lo carga la FEG)</span>';
   const fecha = e.actualizado_en ? new Date(e.actualizado_en).toLocaleString('es-AR') : '';
   el.hidden = false;
   el.innerHTML = `<div class="fhead"><h2>${esc(e.nombre)}</h2><div><div class="big" style="color:${lvColor(c.lvl)}">${c.score}</div><span class="note">puntos</span></div><span class="lvl ${c.lvl}" style="height:40px;font-size:22px">${c.lvl === 'X' ? 'No habilitada' : 'Nivel ' + c.lvl}</span><button id="cerrar">Cerrar</button><span class="save" id="save">${fecha ? 'Último cambio: ' + esc(fecha) : ''}</span></div>
@@ -175,10 +182,13 @@ function ficha() {
    <label class="campo">Referente<input type="text" data-txt="referente_nombre" value="${esc(e.referente_nombre)}" ${D('referente_nombre')}></label>
    <label class="campo">Profesor/a<input type="text" data-txt="profesor" value="${esc(e.profesor)}" ${D('profesor')}></label></div>
   <div class="col"><h3>Indicadores</h3>
-   ${stepper(e, 'alumnos', 'Alumnos activos', P['Alumnos activos'], 10)}
+   ${stepper(e, 'alumnos', 'Alumnos declarados', P['Alumnos activos'], 10)}
+   <div class="row"><span>Verificados en la visita${lockV}</span><span class="step"><input inputmode="numeric" data-verif="1" value="${e.alumnos_verificados === null ? '' : e.alumnos_verificados}" placeholder="—" aria-label="Alumnos verificados en la visita" ${D('alumnos_verificados')}></span><span class="pts"></span></div>
+   <div class="row"><span>Fecha de la visita</span><input type="date" data-fecha="1" value="${esc(e.visita_fecha || '')}" aria-label="Fecha de la visita" ${D('visita_fecha')}></div>
+   ${e.alumnos_verificados !== null && e.alumnos > e.alumnos_verificados * 1.2 ? '<p class="note" style="color:var(--c)">El padrón declarado supera al verificado en más de un 20 %: revisar altas y asistencia.</p>' : ''}
    ${stepper(e, 'nuevos', 'Alumnos nuevos', P['Alumnos nuevos'], 10)}
-   <div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>Asistencia cargada (máx. 10)</span><span class="pts">${P['Asistencia cargada']}/10</span></div>
-    <div class="months">${MESES.map((m, i) => `<label>${m}<input type="checkbox" data-mes="${i}" ${e.meses[i] ? 'checked' : ''} ${D('meses')}></label>`).join('')}</div></div>
+   <div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>Asistencia cargada (marzo a diciembre)</span><span class="pts">${P['Asistencia cargada']}/10</span></div>
+    <div class="months">${MESES_SEG.map(i => `<label>${MESES[i]}<input type="checkbox" data-mes="${i}" ${e.meses[i] ? 'checked' : ''} ${D('meses')}></label>`).join('')}</div></div>
    ${stepper(e, 'torneos', 'Torneos internos', P['Torneos internos'], 10)}
    ${stepper(e, 'fechas', 'Fechas Circuito Junior', P['Fechas Circuito Junior'], 15)}
    ${stepper(e, 'captacion', 'Acciones de captación', P['Acciones de captación'], 10)}
@@ -253,6 +263,8 @@ F.addEventListener('change', ev => {
   else if (ds.bool) cambiar(ds.bool, e => { e[ds.bool] = t.checked; });
   else if (ds.sel) cambiar(ds.sel, e => { e[ds.sel] = n(t.value); });
   else if (ds.num) cambiar(ds.num, e => { e[ds.num] = n(t.value); });
+  else if (ds.verif) cambiar('alumnos_verificados', e => { e.alumnos_verificados = t.value.trim() === '' ? null : n(t.value); });
+  else if (ds.fecha) cambiar('visita_fecha', e => { e.visita_fecha = t.value || null; });
 });
 F.addEventListener('input', ev => { const ds = ev.target.dataset; if (ds.txt) cambiar(ds.txt, e => { e[ds.txt] = ev.target.value; }, false); });
 F.addEventListener('blur', ev => { if (ev.target.dataset.txt) { kpis(); tabla(); } }, true);
@@ -316,7 +328,7 @@ async function cargarHistorial() {
   historial = data;
   $('th').innerHTML = historial.length ? historial.map(h => { const d = norm(h.datos), c = calc(d); return `<tr>
     <td data-l="Fecha">${esc(new Date(h.cambiado_en).toLocaleString('es-AR'))}</td><td data-l="Escuela">${esc(d.corto || d.nombre)}</td>
-    <td data-l="Usuario">${esc(h.email || 'sistema')}</td><td data-l="Alumnos" class="r">${d.alumnos}</td><td data-l="Puntaje" class="r">${c.score}</td><td data-l="Nivel"><span class="lvl ${c.lvl}">${LV[c.lvl]}</span></td></tr>`; }).join('')
+    <td data-l="Usuario">${esc(h.email || 'sistema')}</td><td data-l="Alumnos" class="r">${alumnosEf(d)}</td><td data-l="Puntaje" class="r">${c.score}</td><td data-l="Nivel"><span class="lvl ${c.lvl}">${LV[c.lvl]}</span></td></tr>`; }).join('')
     : '<tr><td colspan="6" class="note">Sin cambios registrados.</td></tr>';
 }
 $('h-escuela').addEventListener('change', cargarHistorial);
@@ -328,7 +340,7 @@ function filasTablero() {
   return escuelas.map(e => { const c = calc(e), P = Object.fromEntries(c.p.map(x => [x[0], x[1]])); return {
     'Club': e.nombre, 'Nombre corto': e.corto, 'Requisitos (de 6)': c.reqOk, 'Habilitada': c.hab ? 'Sí' : 'No',
     ...Object.fromEntries(REQ.map(([k, l]) => ['Req: ' + l, e.req[k] ? 'Sí' : 'No'])),
-    'Alumnos activos': e.alumnos, 'Alumnos nuevos': e.nuevos, 'Meses con asistencia': e.meses.filter(Boolean).length,
+    'Alumnos declarados': e.alumnos, 'Alumnos verificados en visita': e.alumnos_verificados === null ? '' : e.alumnos_verificados, 'Fecha de visita': e.visita_fecha || '', 'Alumnos nuevos': e.nuevos, 'Meses con asistencia (mar-dic)': MESES_SEG.filter(i => e.meses[i]).length,
     'Torneos internos': e.torneos, 'Fechas Circuito Junior': e.fechas, 'Acciones de captación': e.captacion,
     'Capacitaciones profesor': e.capacit, 'Curso de reglas': e.reglas ? 'Sí' : 'No', 'Test de habilidades (veces)': e.tests,
     'Rendiciones en término (de 4)': e.rend.filter(Boolean).length,
@@ -361,7 +373,7 @@ document.querySelector('#tab-descargas').addEventListener('click', async ev => {
       bajar(`escuelas-feg-${hoy()}.csv`, new Blob(['﻿' + txt], {type: 'text/csv;charset=utf-8'}));
     }
     if (tipo === 'usuarios-xlsx') { await cargarPerfiles(); xlsx(`usuarios-feg-${hoy()}.xlsx`, [['Usuarios', perfiles.map(p => ({'Email': p.email, 'Nombre': p.nombre, 'Rol': p.rol, 'Escuela': (escuelas.find(e => e.id === p.escuela_id) || {}).nombre || '', 'Activo': p.activo ? 'Sí' : 'No', 'Alta': new Date(p.creado_en).toLocaleString('es-AR')}))]]); }
-    if (tipo === 'historial-xlsx') { b.disabled = true; const h = await todoHistorial(); b.disabled = false; xlsx(`historial-feg-${hoy()}.xlsx`, [['Historial', h.map(x => { const d = norm(x.datos), c = calc(d); return {'Fecha': new Date(x.cambiado_en).toLocaleString('es-AR'), 'Escuela': d.nombre, 'Usuario': x.email || 'sistema', 'Alumnos': d.alumnos, 'Nuevos': d.nuevos, 'Puntaje': c.score, 'Nivel': LV[c.lvl], 'Tramos': d.tramos.join(' / '), 'Notas': d.notas}; })]]); }
+    if (tipo === 'historial-xlsx') { b.disabled = true; const h = await todoHistorial(); b.disabled = false; xlsx(`historial-feg-${hoy()}.xlsx`, [['Historial', h.map(x => { const d = norm(x.datos), c = calc(d); return {'Fecha': new Date(x.cambiado_en).toLocaleString('es-AR'), 'Escuela': d.nombre, 'Usuario': x.email || 'sistema', 'Alumnos': alumnosEf(d), 'Nuevos': d.nuevos, 'Puntaje': c.score, 'Nivel': LV[c.lvl], 'Tramos': d.tramos.join(' / '), 'Notas': d.notas}; })]]); }
     if (tipo === 'backup-json') { await cargarPerfiles(); bajar(`backup-feg-${hoy()}.json`, new Blob([JSON.stringify({fecha: new Date().toISOString(), escuelas, perfiles}, null, 2)], {type: 'application/json'})); }
   } catch (e) { b.disabled = false; msg('No se pudo generar la descarga: ' + (e.message || e), true); }
 });

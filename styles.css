@@ -41,7 +41,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .narrow-left{max-width:520px}
 form label{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}
 form label input{margin-top:4px}
-input[type=text],input[type=email],input[type=password],textarea{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px;min-height:40px}
+input[type=text],input[type=email],input[type=password],input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px;min-height:40px}
 textarea{min-height:80px;resize:vertical}
 form .pri{width:100%;margin-bottom:6px}
 #form-cuenta .pri,#form-cuenta-clave button{width:auto;margin-bottom:16px}
@@ -87,8 +87,9 @@ label.ck input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--green2);
 .pts{font-size:17px;color:var(--mut);width:52px;text-align:right;flex:none}
 .step{display:flex;align-items:center;gap:4px;flex:none}
 .step button{width:36px;min-height:36px;padding:0}
+.row input[type=date]{width:auto;min-height:36px}
 .step input{width:52px;height:36px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
-.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0 4px}
+.months{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 4px}
 .months label{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mut);padding:4px;border:1px solid var(--line);border-radius:6px;cursor:pointer;margin:0}
 .months input{width:18px;height:18px;accent-color:var(--green2)}
 select{height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px}

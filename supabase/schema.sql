@@ -26,7 +26,10 @@ create table if not exists public.escuelas (
   req              jsonb not null default '{}'::jsonb,
   alumnos          int  not null default 0 check (alumnos >= 0),
   nuevos           int  not null default 0 check (nuevos >= 0),
-  -- 12 valores (enero a diciembre): asistencia cargada en término
+  -- alumnos contados por el coach en la visita (null = sin visita todavía); si existe, vale para el puntaje
+  alumnos_verificados int check (alumnos_verificados >= 0),
+  visita_fecha     date,
+  -- 12 valores (enero a diciembre); el seguimiento usa de marzo a diciembre
   meses            jsonb not null default '[false,false,false,false,false,false,false,false,false,false,false,false]'::jsonb,
   torneos          int  not null default 0 check (torneos >= 0),
   fechas           int  not null default 0 check (fechas >= 0),
@@ -44,6 +47,9 @@ create table if not exists public.escuelas (
   actualizado_en   timestamptz not null default now(),
   actualizado_por  uuid
 );
+
+alter table public.escuelas add column if not exists alumnos_verificados int check (alumnos_verificados >= 0);
+alter table public.escuelas add column if not exists visita_fecha date;
 
 -- ---------- Perfiles de usuario ----------
 create table if not exists public.perfiles (
@@ -101,7 +107,7 @@ create trigger al_crear_usuario after insert on auth.users
 -- ---------- Reglas de edición en escuelas ----------
 -- Un referente carga los indicadores de actividad de su escuela (alumnos, altas, asistencia,
 -- torneos internos, captación, test, datos de contacto y notas).
--- Lo que valida la FEG (requisitos, fechas federativas, capacitaciones, curso de reglas,
+-- Lo que valida la FEG (requisitos, alumnos verificados en la visita, fechas federativas, capacitaciones, curso de reglas,
 -- rendiciones y tramos de pago) y los datos de identidad solo los cambia un administrador.
 create or replace function public.controlar_edicion_escuela() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -115,6 +121,8 @@ begin
        or new.base2026_padron is distinct from old.base2026_padron
        or new.base2026_estado is distinct from old.base2026_estado
        or new.req is distinct from old.req
+       or new.alumnos_verificados is distinct from old.alumnos_verificados
+       or new.visita_fecha is distinct from old.visita_fecha
        or new.fechas is distinct from old.fechas
        or new.capacit is distinct from old.capacit
        or new.reglas is distinct from old.reglas

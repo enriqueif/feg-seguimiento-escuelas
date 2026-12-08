@@ -9,7 +9,7 @@ App web para seguir el cumplimiento de las escuelas de golf de menores de la FEG
 | Pendiente | Se registró y espera aprobación. No ve datos. |
 | Consulta | Ve el tablero de todas las escuelas y descarga el Excel. No edita. Pensado para el Consejo y la Comisión Directiva. |
 | Referente | Ve todas las escuelas y carga los indicadores de **su** escuela: alumnos, altas, asistencia mensual, torneos internos, captación, test de habilidades, referente, profesor y notas. |
-| Admin | Todo: valida requisitos, fechas del Circuito Junior, capacitaciones, curso de reglas, rendiciones y tramos de pago; crea y elimina escuelas; gestiona usuarios; ve el historial y descarga usuarios, historial y copia de seguridad. |
+| Admin | Todo: carga los alumnos verificados y la fecha de la visita del coach, valida requisitos, fechas del Circuito Junior, capacitaciones, curso de reglas, rendiciones y tramos de pago; crea y elimina escuelas; gestiona usuarios; ve el historial y descarga usuarios, historial y copia de seguridad. |
 
 Los permisos los controla la base de datos, no la página: aunque alguien modifique el código en su navegador, no puede leer ni cambiar lo que su rol no permite. Todo cambio en una escuela queda guardado en el historial con fecha y usuario.
 
@@ -64,10 +64,15 @@ El servidor de correo que trae Supabase solo envía mensajes a los miembros del 
 
 Supabase pausa los proyectos gratuitos sin actividad durante una semana. El repositorio incluye un flujo de GitHub Actions (`.github/workflows/mantener-activo.yml`) que hace una consulta cada 3 días. Para activarlo, en el repositorio ir a **Settings → Secrets and variables → Actions** y crear dos secretos: `SUPABASE_URL` y `SUPABASE_ANON_KEY` con los mismos valores de `config.js`. Se puede probar desde **Actions → Mantener Supabase activo → Run workflow**.
 
+## Actualizaciones de la base
+
+Si ya ejecutaste `supabase/schema.sql` antes del 8 de diciembre de 2026, volvé a ejecutarlo completo en el SQL Editor: agrega las columnas de la visita del coach (alumnos verificados y fecha) sin borrar ningún dato. Se puede ejecutar todas las veces que haga falta.
+
 ## Uso diario
 
 - **Alta de referentes**: cada referente entra a la app y toca **Crear usuario**. Aparece como pendiente en **Usuarios** (con un número amarillo en la pestaña). El admin le asigna rol *Referente* y su escuela.
 - **Baja**: destildar **Activo** bloquea el acceso sin borrar nada. **Eliminar** borra el usuario por completo (pide confirmación). Siempre tiene que quedar al menos un administrador activo.
+- **Visita del coach**: una por escuela, entre abril y junio. El admin carga en la ficha cuántos alumnos contó y la fecha. Desde ahí el puntaje usa ese número; si el declarado supera al verificado en más de un 20 %, la ficha lo marca en rojo.
 - **Descargas**: Excel o CSV del tablero (todos los roles); Excel de usuarios, Excel del historial completo y copia de seguridad en JSON (solo admin).
 - **Nueva temporada**: descargar la copia de seguridad, y antes de enero actualizar la línea de base y reiniciar los indicadores (se puede hacer desde la app o con SQL).
 
@@ -85,9 +90,9 @@ Supabase pausa los proyectos gratuitos sin actividad durante una semana. El repo
 
 | Indicador | Puntos |
 | --- | --- |
-| Alumnos activos: 20 o más = 10; 12–19 = 7; 6–11 = 4 | 10 |
+| Alumnos activos (vale el número verificado en la visita del coach; sin visita, el declarado): 20 o más = 10; 12–19 = 7; 6–11 = 4 | 10 |
 | Alumnos nuevos: 8 o más = 10; 4–7 = 6; 1–3 = 3 | 10 |
-| Asistencia cargada: 1 por mes, máximo 10 | 10 |
+| Asistencia cargada: 1 por mes, de marzo a diciembre | 10 |
 | Torneos internos: 4 o más = 10; 2–3 = 5; 1 = 2 | 10 |
 | Fechas presenciales del Circuito Junior FEG: 4 o más = 15; 3 = 10; 2 = 6; 1 = 3 | 15 |
 | Acciones de captación: 3 o más = 10; 2 = 7; 1 = 4 | 10 |
